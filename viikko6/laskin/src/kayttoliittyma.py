@@ -4,6 +4,10 @@ from enum import Enum
 from tkinter import ttk, constants, StringVar
 
 
+def button_state(state: bool):
+    return constants.NORMAL if state else constants.DISABLED
+
+
 class Komento(Enum):
     SUMMA = 1
     EROTUS = 2
@@ -12,37 +16,43 @@ class Komento(Enum):
 
 
 class KomentoLuokka:
-    def __init__(self, logiikka: Sovelluslogiikka, lue_syote: Callable[[], int]):
+    def __init__(self, logiikka: Sovelluslogiikka, vanhat: list[int], lue_syote: Callable[[], int]):
         self.lue = lue_syote
         self.logiikka = logiikka
+        self.vanhat = vanhat
 
 class Summa(KomentoLuokka):
     def suorita(self):
+        self.vanhat.append(self.logiikka.arvo())
         self.logiikka.plus(self.lue())
 
 class Erotus(KomentoLuokka):
     def suorita(self):
+        self.vanhat.append(self.logiikka.arvo())
         self.logiikka.miinus(self.lue())
 
 class Nollaus(KomentoLuokka):
     def suorita(self):
+        self.vanhat.append(self.logiikka.arvo())
         self.logiikka.nollaa()
 
 class Kumoa(KomentoLuokka):
     def suorita(self):
-        pass
+        if self.vanhat:
+            self.logiikka.aseta_arvo(self.vanhat.pop())
 
 
 class Kayttoliittyma:
     def __init__(self, logiikka: Sovelluslogiikka, root):
-        self._komennot = {
-            Komento.SUMMA: Summa(logiikka, self._lue_syote),
-            Komento.EROTUS: Erotus(logiikka, self._lue_syote),
-            Komento.NOLLAUS: Nollaus(logiikka, self._lue_syote),
-            Komento.KUMOA: Kumoa(logiikka, self._lue_syote),
-        }
         self._sovelluslogiikka = logiikka
         self._root = root
+        self._vanhat = []
+        self._komennot = {
+            Komento.SUMMA: Summa(logiikka, self._vanhat, self._lue_syote),
+            Komento.EROTUS: Erotus(logiikka, self._vanhat, self._lue_syote),
+            Komento.NOLLAUS: Nollaus(logiikka, self._vanhat, self._lue_syote),
+            Komento.KUMOA: Kumoa(logiikka, self._vanhat, self._lue_syote),
+        }
 
     def kaynnista(self):
         self._arvo_var = StringVar()
@@ -93,12 +103,8 @@ class Kayttoliittyma:
     def _suorita_komento(self, komento):
         self._komennot[komento].suorita()
 
-        self._kumoa_painike["state"] = constants.NORMAL
-
-        if self._sovelluslogiikka.arvo() == 0:
-            self._nollaus_painike["state"] = constants.DISABLED
-        else:
-            self._nollaus_painike["state"] = constants.NORMAL
+        self._kumoa_painike["state"] = button_state(bool(self._vanhat))
+        self._nollaus_painike["state"] = button_state(self._sovelluslogiikka.arvo() != 0)
 
         self._syote_kentta.delete(0, constants.END)
         self._arvo_var.set(self._sovelluslogiikka.arvo())
